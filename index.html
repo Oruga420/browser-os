@@ -1,0 +1,1090 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NimbusOS</title>
+<style>
+  :root{
+    --accent:#5b8cff;
+    --accent-2:#9b6bff;
+    --glass:rgba(20,24,38,0.62);
+    --glass-2:rgba(28,33,52,0.78);
+    --stroke:rgba(255,255,255,0.12);
+    --text:#eef1f8;
+    --muted:#a9b0c6;
+    --shadow:0 18px 50px rgba(0,0,0,0.45);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;overflow:hidden;font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;color:var(--text);background:#05070f}
+  button{font-family:inherit;cursor:pointer}
+  ::selection{background:var(--accent);color:#fff}
+
+  /* ---------- Boot screen ---------- */
+  #boot{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;
+        background:radial-gradient(120% 120% at 50% 30%,#16224d 0%,#070a16 60%,#04050c 100%);transition:opacity .6s ease}
+  #boot.hide{opacity:0;pointer-events:none}
+  .logo{font-size:46px;font-weight:800;letter-spacing:1px;background:linear-gradient(90deg,#7aa2ff,#c39bff);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .logo small{display:block;text-align:center;font-size:13px;letter-spacing:5px;color:var(--muted);font-weight:600;margin-top:6px}
+  .bootbar{width:240px;height:5px;border-radius:6px;background:rgba(255,255,255,.12);margin-top:34px;overflow:hidden}
+  .bootbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent-2));animation:boot 1.5s ease forwards}
+  @keyframes boot{to{width:100%}}
+
+  /* ---------- Desktop ---------- */
+  #desktop{position:fixed;inset:0;background-size:cover;background-position:center;transition:background .4s ease;overflow:hidden}
+  #wp-anim{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .5s}
+  #wp-anim.on{opacity:1}
+
+  #icons{position:absolute;top:18px;left:18px;display:flex;flex-direction:column;flex-wrap:wrap;gap:6px;height:calc(100% - 90px);align-content:flex-start}
+  .dicon{width:92px;padding:12px 6px 10px;border-radius:12px;text-align:center;user-select:none;transition:background .15s}
+  .dicon:hover{background:rgba(255,255,255,.10)}
+  .dicon.sel{background:rgba(91,140,255,.30);outline:1px solid rgba(255,255,255,.25)}
+  .dicon .gi{font-size:34px;line-height:1;filter:drop-shadow(0 3px 6px rgba(0,0,0,.5))}
+  .dicon .gl{display:block;margin-top:7px;font-size:12px;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.8)}
+
+  /* ---------- Windows ---------- */
+  .win{position:absolute;min-width:240px;min-height:160px;background:var(--glass);backdrop-filter:blur(16px) saturate(140%);
+       -webkit-backdrop-filter:blur(16px) saturate(140%);border:1px solid var(--stroke);border-radius:14px;box-shadow:var(--shadow);
+       display:flex;flex-direction:column;overflow:hidden;opacity:0;transform:scale(.96);animation:winin .16s ease forwards}
+  @keyframes winin{to{opacity:1;transform:scale(1)}}
+  .win.closing{animation:winout .14s ease forwards}
+  @keyframes winout{to{opacity:0;transform:scale(.96)}}
+  .titlebar{height:40px;display:flex;align-items:center;gap:8px;padding:0 10px;cursor:grab;
+            background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.02));border-bottom:1px solid var(--stroke);user-select:none}
+  .titlebar .ti{font-size:16px}
+  .titlebar .tt{font-size:13px;font-weight:600;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .wbtns{display:flex;gap:7px}
+  .wbtn{width:13px;height:13px;border-radius:50%;border:none;padding:0}
+  .wbtn.min{background:#febc2e}.wbtn.max{background:#28c840}.wbtn.close{background:#ff5f57}
+  .wbtn:hover{filter:brightness(1.2)}
+  .wbody{flex:1;position:relative;overflow:auto;background:rgba(8,10,18,.30)}
+  .resize{position:absolute;right:0;bottom:0;width:18px;height:18px;cursor:nwse-resize;z-index:5}
+  .resize:after{content:"";position:absolute;right:3px;bottom:3px;width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);opacity:.6}
+
+  /* ---------- Taskbar ---------- */
+  #taskbar{position:fixed;left:50%;transform:translateX(-50%);bottom:10px;height:58px;display:flex;align-items:center;gap:6px;
+           padding:0 10px;background:var(--glass-2);backdrop-filter:blur(18px);border:1px solid var(--stroke);border-radius:16px;box-shadow:var(--shadow);z-index:500;max-width:94vw}
+  .startbtn{display:flex;align-items:center;gap:8px;height:42px;padding:0 14px;border-radius:11px;border:none;color:#fff;font-weight:700;font-size:14px;
+            background:linear-gradient(135deg,var(--accent),var(--accent-2))}
+  .startbtn:hover{filter:brightness(1.08)}
+  .tdiv{width:1px;height:30px;background:var(--stroke);margin:0 2px}
+  .tasks{display:flex;gap:5px;align-items:center;overflow:hidden}
+  .tbtn{height:42px;min-width:46px;border-radius:11px;border:1px solid transparent;background:rgba(255,255,255,.06);font-size:20px;position:relative}
+  .tbtn:hover{background:rgba(255,255,255,.14)}
+  .tbtn.active{border-color:rgba(255,255,255,.30);background:rgba(91,140,255,.28)}
+  .tbtn .dot{position:absolute;bottom:3px;left:50%;transform:translateX(-50%);width:5px;height:5px;border-radius:50%;background:var(--accent)}
+  .tclock{padding:0 12px;text-align:center;font-size:12.5px;line-height:1.25;color:var(--text);white-space:nowrap}
+  .tclock b{font-weight:700}
+
+  /* ---------- Start menu ---------- */
+  #startmenu{position:fixed;left:50%;transform:translateX(-50%) translateY(12px);bottom:78px;width:430px;max-width:92vw;background:var(--glass-2);
+             backdrop-filter:blur(22px);border:1px solid var(--stroke);border-radius:18px;box-shadow:var(--shadow);z-index:600;padding:16px;opacity:0;pointer-events:none;transition:.18s}
+  #startmenu.open{opacity:1;pointer-events:auto;transform:translateX(-50%) translateY(0)}
+  #startmenu h4{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin:4px 4px 12px}
+  .applist{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .aitem{display:flex;flex-direction:column;align-items:center;gap:7px;padding:14px 6px;border-radius:12px;background:rgba(255,255,255,.04);border:none;color:var(--text);transition:.15s}
+  .aitem:hover{background:rgba(91,140,255,.25);transform:translateY(-2px)}
+  .aitem .ai{font-size:30px}.aitem .al{font-size:11.5px;text-align:center}
+  .smfoot{display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid var(--stroke);font-size:12px;color:var(--muted)}
+
+  /* ---------- Generic app UI ---------- */
+  canvas.game{display:block;width:100%;height:100%;background:#000}
+  .gamehud{position:absolute;inset:0;pointer-events:none;font-size:13px}
+  .pad{padding:14px}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .btn{background:rgba(255,255,255,.08);border:1px solid var(--stroke);color:var(--text);border-radius:9px;padding:8px 12px;font-size:13px}
+  .btn:hover{background:rgba(91,140,255,.25)}
+  .btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent-2));border:none}
+  input[type=text],input[type=number],textarea,select{background:rgba(0,0,0,.30);border:1px solid var(--stroke);color:var(--text);border-radius:8px;padding:8px 10px;font-family:inherit;font-size:13px;outline:none}
+  input:focus,textarea:focus,select:focus{border-color:var(--accent)}
+  label{font-size:12.5px;color:var(--muted)}
+  .swatch{width:42px;height:42px;border-radius:10px;border:2px solid rgba(255,255,255,.2);cursor:pointer}
+  .swatch.sel{border-color:#fff;box-shadow:0 0 0 2px var(--accent)}
+  h3.sec{font-size:13px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin:6px 0 10px}
+
+  /* Toasts */
+  #toasts{position:fixed;right:16px;bottom:80px;z-index:800;display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+  .toast{background:var(--glass-2);border:1px solid var(--stroke);border-radius:11px;padding:11px 15px;font-size:13px;box-shadow:var(--shadow);
+         backdrop-filter:blur(14px);opacity:0;transform:translateX(20px);transition:.25s;max-width:300px}
+  .toast.show{opacity:1;transform:none}
+
+  .tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+  .tab{padding:7px 13px;border-radius:9px;background:rgba(255,255,255,.05);border:1px solid var(--stroke);font-size:12.5px}
+  .tab.active{background:linear-gradient(135deg,var(--accent),var(--accent-2));border:none}
+  .tabpane{display:none}.tabpane.active{display:block}
+  .kbd{display:inline-block;background:rgba(255,255,255,.1);border:1px solid var(--stroke);border-radius:5px;padding:1px 7px;font-size:11px;font-family:monospace}
+  a.link{color:var(--accent)}
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18);border-radius:8px}
+  ::-webkit-scrollbar-track{background:transparent}
+</style>
+</head>
+<body>
+  <div id="boot">
+    <div class="logo">NimbusOS<small>BROWSER&nbsp;DESKTOP</small></div>
+    <div class="bootbar"><i></i></div>
+  </div>
+
+  <div id="desktop">
+    <div id="wp-anim"></div>
+    <div id="icons"></div>
+    <div id="windows"></div>
+  </div>
+
+  <div id="startmenu">
+    <h4>Applications</h4>
+    <div class="applist" id="applist"></div>
+    <div class="smfoot">
+      <span>NimbusOS &middot; single-file browser desktop</span>
+      <button class="btn" id="sm-reset">Reset OS</button>
+    </div>
+  </div>
+
+  <div id="taskbar">
+    <button class="startbtn" id="startbtn">⊞ Start</button>
+    <div class="tdiv"></div>
+    <div class="tasks" id="tasks"></div>
+    <div class="tdiv"></div>
+    <div class="tclock" id="clock"><b>--:--</b><br>--</div>
+  </div>
+
+  <div id="toasts"></div>
+
+<script>
+"use strict";
+/* ===================================================================== *
+ *  NimbusOS  -  a single-file browser "operating system"
+ *  - Window manager, taskbar, start menu, desktop icons
+ *  - 8 apps incl. TWO from-scratch 3D games (software renderer, no libs)
+ *  - Wallpaper engine (presets / solid / custom upload)
+ *  - SPECIAL FEATURE: "Chronos" desktop time-machine (see makeChronos)
+ * ===================================================================== */
+
+/* ----------------------------- helpers ------------------------------ */
+const $  = (s,r=document)=>r.querySelector(s);
+const el = (tag,props={},kids=[])=>{
+  const n=document.createElement(tag);
+  for(const k in props){
+    if(k==="class") n.className=props[k];
+    else if(k==="html") n.innerHTML=props[k];
+    else if(k==="text") n.textContent=props[k];
+    else if(k.startsWith("on")&&typeof props[k]==="function") n.addEventListener(k.slice(2),props[k]);
+    else if(k==="style"&&typeof props[k]==="object") Object.assign(n.style,props[k]);
+    else n.setAttribute(k,props[k]);
+  }
+  (Array.isArray(kids)?kids:[kids]).forEach(c=>{ if(c==null)return; n.appendChild(typeof c==="string"?document.createTextNode(c):c); });
+  return n;
+};
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const lerp=(a,b,t)=>a+(b-a)*t;
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d;}catch(e){return d;}},
+          set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}},
+          del(k){try{localStorage.removeItem(k);}catch(e){}}};
+
+function toast(msg){
+  const t=el("div",{class:"toast",text:msg});
+  $("#toasts").appendChild(t);
+  requestAnimationFrame(()=>t.classList.add("show"));
+  setTimeout(()=>{t.classList.remove("show");setTimeout(()=>t.remove(),300);},2600);
+}
+
+/* ===================================================================== *
+ *  SECTION 1 - Minimal software 3D engine (shared by both games)
+ *  Painter's-algorithm rasteriser on a 2D canvas. No WebGL, no libs.
+ * ===================================================================== */
+const FOV=75*Math.PI/180, NEAR=0.6, AMB=0.42, DIFF=0.62;
+const LIGHT=(()=>{const x=0.5,y=0.82,z=0.32,l=Math.hypot(x,y,z);return{x:x/l,y:y/l,z:z/l};})();
+
+const rotY=(p,a)=>{const s=Math.sin(a),c=Math.cos(a);return{x:p.x*c-p.z*s,y:p.y,z:p.x*s+p.z*c};};
+const rotX=(p,a)=>{const s=Math.sin(a),c=Math.cos(a);return{x:p.x,y:p.y*c-p.z*s,z:p.y*s+p.z*c};};
+function toCam(p,cam){
+  let d={x:p.x-cam.x,y:p.y-cam.y,z:p.z-cam.z};
+  d=rotY(d,-cam.yaw); d=rotX(d,-cam.pitch); return d;
+}
+function clipNear(poly){
+  const out=[];
+  for(let i=0;i<poly.length;i++){
+    const a=poly[i],b=poly[(i+1)%poly.length];
+    const ain=a.z>NEAR, bin=b.z>NEAR;
+    if(ain) out.push(a);
+    if(ain!==bin){ const t=(NEAR-a.z)/(b.z-a.z); out.push({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,z:NEAR}); }
+  }
+  return out;
+}
+/* Build an axis-or-yaw-rotated box -> 6 faces with outward normals */
+function boxFaces(cx,cy,cz,hx,hy,hz,yaw,color,opts){
+  opts=opts||{};
+  const c=Math.cos(yaw),s=Math.sin(yaw);
+  const tp=(x,y,z)=>({x:cx+(x*c-z*s),y:cy+y,z:cz+(x*s+z*c)});
+  const tn=(x,y,z)=>({x:x*c-z*s,y,z:x*s+z*c});
+  const faces=[];
+  const face=(vs,nx,ny,nz)=>{
+    const v=vs.map(p=>tp(p[0],p[1],p[2]));
+    let ax=0,ay=0,az=0; v.forEach(p=>{ax+=p.x;ay+=p.y;az+=p.z;});
+    faces.push({v,n:tn(nx,ny,nz),c:color,center:{x:ax/v.length,y:ay/v.length,z:az/v.length},emis:opts.emis});
+  };
+  face([[hx,-hy,-hz],[hx,hy,-hz],[hx,hy,hz],[hx,-hy,hz]],1,0,0);
+  face([[-hx,-hy,hz],[-hx,hy,hz],[-hx,hy,-hz],[-hx,-hy,-hz]],-1,0,0);
+  face([[-hx,hy,-hz],[-hx,hy,hz],[hx,hy,hz],[hx,hy,-hz]],0,1,0);
+  if(!opts.noBottom) face([[-hx,-hy,hz],[-hx,-hy,-hz],[hx,-hy,-hz],[hx,-hy,hz]],0,-1,0);
+  face([[-hx,-hy,hz],[hx,-hy,hz],[hx,hy,hz],[-hx,hy,hz]],0,0,1);
+  face([[hx,-hy,-hz],[-hx,-hy,-hz],[-hx,hy,-hz],[hx,hy,-hz]],0,0,-1);
+  return faces;
+}
+function quadFace(p0,p1,p2,p3,n,color,opts){
+  const v=[p0,p1,p2,p3];
+  return {v,n,c:color,center:{x:(p0.x+p1.x+p2.x+p3.x)/4,y:(p0.y+p1.y+p2.y+p3.y)/4,z:(p0.z+p1.z+p2.z+p3.z)/4},emis:opts&&opts.emis};
+}
+/* Render a list of world-space faces into ctx */
+function renderScene(ctx,W,H,cam,faces,sky,fog){
+  const focal=(H/2)/Math.tan(FOV/2), cx=W/2, cy=H/2;
+  const fogStart=fog?fog.start:1e9, fogEnd=fog?fog.end:1e9, fogMax=fog?(fog.max||1):0;
+  const sr=sky?sky[0]:0, sg=sky?sky[1]:0, sb=sky?sky[2]:0;
+  const list=[];
+  for(let fi=0;fi<faces.length;fi++){
+    const f=faces[fi];
+    // backface cull (skip for emissive billboards)
+    if(!f.emis){
+      const vx=cam.x-f.center.x, vy=cam.y-f.center.y, vz=cam.z-f.center.z;
+      if(f.n.x*vx+f.n.y*vy+f.n.z*vz<=0) continue;
+    }
+    let poly=f.v.map(p=>toCam(p,cam));
+    poly=clipNear(poly);
+    if(poly.length<3) continue;
+    let dsum=0; for(let i=0;i<poly.length;i++) dsum+=poly[i].z;
+    const depth=dsum/poly.length;
+    const sp=poly.map(p=>({x:cx+(p.x*focal/p.z),y:cy-(p.y*focal/p.z)}));
+    let b = f.emis?1:clamp(AMB+DIFF*Math.max(0,f.n.x*LIGHT.x+f.n.y*LIGHT.y+f.n.z*LIGHT.z),0,1);
+    let r=f.c[0]*b, g=f.c[1]*b, bl=f.c[2]*b;
+    if(fog && !f.emis){
+      const ft=clamp((depth-fogStart)/(fogEnd-fogStart),0,1)*fogMax;
+      r=lerp(r,sr,ft); g=lerp(g,sg,ft); bl=lerp(bl,sb,ft);
+    }
+    list.push({sp,depth,col:"rgb("+(r|0)+","+(g|0)+","+(bl|0)+")"});
+  }
+  list.sort((a,b)=>b.depth-a.depth);
+  for(let i=0;i<list.length;i++){
+    const it=list[i]; ctx.beginPath();
+    ctx.moveTo(it.sp[0].x,it.sp[0].y);
+    for(let j=1;j<it.sp.length;j++) ctx.lineTo(it.sp[j].x,it.sp[j].y);
+    ctx.closePath();
+    ctx.fillStyle=it.col; ctx.strokeStyle=it.col; ctx.lineWidth=1;
+    ctx.fill(); ctx.stroke(); // stroke hides hairline seams between faces
+  }
+}
+function projectPoint(p,cam,W,H){
+  const d=toCam(p,cam); if(d.z<=NEAR) return null;
+  const focal=(H/2)/Math.tan(FOV/2);
+  return {x:W/2+(d.x*focal/d.z),y:H/2-(d.y*focal/d.z),z:d.z};
+}
+
+/* ===================================================================== *
+ *  SECTION 2 - Window manager
+ * ===================================================================== */
+let ZTOP=20, WINSEQ=0;
+const WINDOWS=[];
+let ACTIVE=null;
+
+function focusWin(win){
+  if(ACTIVE===win) return;
+  if(ACTIVE && ACTIVE.app && ACTIVE.app.onBlur) ACTIVE.app.onBlur();
+  ACTIVE=win;
+  ZTOP++; win.el.style.zIndex=ZTOP;
+  if(win.app && win.app.onFocus) win.app.onFocus();
+  renderTasks();
+}
+function createWindow(appDef,geo){
+  const id=++WINSEQ;
+  const body=el("div",{class:"wbody"});
+  const tbar=el("div",{class:"titlebar"},[
+    el("span",{class:"ti",text:appDef.icon}),
+    el("span",{class:"tt",text:appDef.name}),
+    el("div",{class:"wbtns"},[
+      el("button",{class:"wbtn min",title:"Minimize"}),
+      el("button",{class:"wbtn max",title:"Maximize"}),
+      el("button",{class:"wbtn close",title:"Close"})
+    ])
+  ]);
+  const resize=el("div",{class:"resize"});
+  const elw=el("div",{class:"win"},[tbar,body,resize]);
+  const W=(geo&&geo.w)||appDef.w||520, H=(geo&&geo.h)||appDef.h||420;
+  const dw=$("#desktop").clientWidth, dh=$("#desktop").clientHeight;
+  let X=(geo&&geo.x!=null)?geo.x:Math.max(20,(dw-W)/2+ (Math.random()*60-30));
+  let Y=(geo&&geo.y!=null)?geo.y:Math.max(20,(dh-H)/2-30+(Math.random()*40-20));
+  Object.assign(elw.style,{width:W+"px",height:H+"px",left:X+"px",top:Y+"px"});
+  $("#windows").appendChild(elw);
+
+  const win={id,appId:appDef.appId,el:elw,body,min:false,max:false,saved:null,app:null};
+  WINDOWS.push(win);
+
+  // dragging
+  let dragging=false,offx=0,offy=0;
+  tbar.addEventListener("mousedown",(e)=>{
+    if(e.target.closest(".wbtn"))return;
+    if(win.max) return;
+    dragging=true;offx=e.clientX-elw.offsetLeft;offy=e.clientY-elw.offsetTop;
+    tbar.style.cursor="grabbing";focusWin(win);
+    e.preventDefault();
+  });
+  window.addEventListener("mousemove",(e)=>{
+    if(!dragging)return;
+    const nx=clamp(e.clientX-offx,-W+80,dw-60), ny=clamp(e.clientY-offy,0,dh-50);
+    elw.style.left=nx+"px";elw.style.top=ny+"px";
+  });
+  window.addEventListener("mouseup",()=>{ if(dragging){dragging=false;tbar.style.cursor="grab";Chronos.mark();} });
+
+  // resizing
+  let rez=false,rw=0,rh=0,rx=0,ry=0;
+  resize.addEventListener("mousedown",(e)=>{rez=true;rw=elw.offsetWidth;rh=elw.offsetHeight;rx=e.clientX;ry=e.clientY;focusWin(win);e.preventDefault();e.stopPropagation();});
+  window.addEventListener("mousemove",(e)=>{
+    if(!rez)return;
+    elw.style.width=Math.max(240,rw+e.clientX-rx)+"px";
+    elw.style.height=Math.max(170,rh+e.clientY-ry)+"px";
+    if(win.app&&win.app.onResize)win.app.onResize();
+  });
+  window.addEventListener("mouseup",()=>{ if(rez){rez=false;Chronos.mark();} });
+
+  elw.addEventListener("mousedown",()=>focusWin(win));
+
+  // controls
+  tbar.querySelector(".close").addEventListener("click",()=>closeWin(win));
+  tbar.querySelector(".min").addEventListener("click",()=>minimizeWin(win));
+  tbar.querySelector(".max").addEventListener("click",()=>toggleMax(win));
+  tbar.addEventListener("dblclick",(e)=>{if(!e.target.closest(".wbtn"))toggleMax(win);});
+
+  // instantiate app
+  win.app=appDef.factory(win)||{};
+  focusWin(win);
+  renderTasks();
+  Chronos.mark();
+  return win;
+}
+function toggleMax(win){
+  const dw=$("#desktop").clientWidth, dh=$("#desktop").clientHeight;
+  if(!win.max){
+    win.saved={x:win.el.offsetLeft,y:win.el.offsetTop,w:win.el.offsetWidth,h:win.el.offsetHeight};
+    Object.assign(win.el.style,{left:"6px",top:"6px",width:(dw-12)+"px",height:(dh-78)+"px"});
+    win.max=true;
+  }else{
+    Object.assign(win.el.style,{left:win.saved.x+"px",top:win.saved.y+"px",width:win.saved.w+"px",height:win.saved.h+"px"});
+    win.max=false;
+  }
+  if(win.app&&win.app.onResize)win.app.onResize();
+  Chronos.mark();
+}
+function minimizeWin(win){
+  win.min=true; win.el.style.display="none";
+  if(win.app&&win.app.onBlur)win.app.onBlur();
+  if(ACTIVE===win)ACTIVE=null;
+  renderTasks();
+}
+function restoreWin(win){
+  win.min=false; win.el.style.display="flex"; focusWin(win); renderTasks();
+}
+function closeWin(win,silent){
+  win.el.classList.add("closing");
+  if(win.app&&win.app.destroy)win.app.destroy();
+  const idx=WINDOWS.indexOf(win); if(idx>=0)WINDOWS.splice(idx,1);
+  setTimeout(()=>win.el.remove(),140);
+  if(ACTIVE===win)ACTIVE=null;
+  renderTasks();
+  if(!silent)Chronos.mark();
+}
+function closeAllWindows(){ WINDOWS.slice().forEach(w=>closeWin(w,true)); }
+
+function openApp(appId,geo){
+  const def=APPS.find(a=>a.id===appId); if(!def)return null;
+  return createWindow({appId,icon:def.icon,name:def.name,w:def.w,h:def.h,factory:def.factory},geo);
+}
+
+/* taskbar running apps */
+function renderTasks(){
+  const c=$("#tasks"); c.innerHTML="";
+  WINDOWS.forEach(w=>{
+    const def=APPS.find(a=>a.id===w.appId);
+    const b=el("button",{class:"tbtn"+(ACTIVE===w&&!w.min?" active":""),title:def?def.name:"",html:(def?def.icon:"▣")});
+    b.appendChild(el("span",{class:"dot"}));
+    b.addEventListener("click",()=>{ if(w.min)restoreWin(w); else if(ACTIVE===w)minimizeWin(w); else focusWin(w); });
+    c.appendChild(b);
+  });
+}
+
+/* ===================================================================== *
+ *  SECTION 3 - GAME 1:  "Liberty Drive"  (the GTA clone)
+ *  3rd-person open-world driving in a procedural city. Drive, dodge
+ *  traffic, smash through the streets and grab glowing cargo for score.
+ * ===================================================================== */
+function makeGTA(win){
+  const cv=el("canvas",{class:"game"});
+  const hud=el("canvas",{class:"gamehud"});
+  win.body.style.overflow="hidden";
+  win.body.appendChild(cv); win.body.appendChild(hud);
+  const ctx=cv.getContext("2d"), hctx=hud.getContext("2d");
+
+  // ---- build the city ----
+  const GRID=7, BLOCK=46, PAL=[[200,90,90],[90,150,200],[150,150,170],[200,180,90],[120,200,150],[180,120,200]];
+  const half=GRID*BLOCK/2 + BLOCK;
+  const statics=[]; // building/lot faces (rebuilt-free, world static)
+  const buildings=[]; // {x,z,hx,hz} for collision
+  const ground=quadFace({x:-half,y:0,z:-half},{x:-half,y:0,z:half},{x:half,y:0,z:half},{x:half,y:0,z:-half},{x:0,y:1,z:0},[46,48,58]);
+  for(let i=0;i<GRID;i++)for(let j=0;j<GRID;j++){
+    const x=(i-(GRID-1)/2)*BLOCK, z=(j-(GRID-1)/2)*BLOCK;
+    // sidewalk lot
+    const lh=17;
+    statics.push(quadFace({x:x-lh,y:0.15,z:z-lh},{x:x-lh,y:0.15,z:z+lh},{x:x+lh,y:0.15,z:z+lh},{x:x+lh,y:0.15,z:z-lh},{x:0,y:1,z:0},[90,94,104]));
+    if(Math.random()<0.18) continue; // park / empty lot
+    const bh=10+Math.random()*40, fh=10+Math.random()*4;
+    const col=PAL[(Math.random()*PAL.length)|0].map(c=>c*(0.7+Math.random()*0.4));
+    boxFaces(x,bh,z,fh,bh,fh,0,col,{noBottom:true}).forEach(f=>statics.push(f));
+    buildings.push({x,z,hx:fh,hz:fh});
+  }
+  // glowing cargo pickups on the streets
+  const pickups=[];
+  const roadCoord=()=>((((Math.random()*GRID)|0)-(GRID-1)/2)*BLOCK)+BLOCK/2; // center of a street lane
+  function spawnPickup(){
+    pickups.push({x:roadCoord(),z:roadCoord(),phase:Math.random()*6.28,taken:false});
+  }
+  for(let i=0;i<8;i++) spawnPickup();
+  // traffic cars
+  const traffic=[];
+  const tcols=[[210,70,70],[70,90,210],[230,200,70],[90,200,120]];
+  for(let i=0;i<5;i++){
+    const lane=((i%GRID)-(GRID-1)/2)*BLOCK + BLOCK/2;
+    const vert=Math.random()<0.5;
+    traffic.push({x:vert?lane:-half+Math.random()*2*half, z:vert?-half+Math.random()*2*half:lane,
+                  vert, dir:Math.random()<0.5?1:-1, spd:8+Math.random()*8, col:tcols[i%tcols.length]});
+  }
+
+  // ---- player car ----
+  const car={x:BLOCK/2,z:BLOCK/2,h:0,spd:0};
+  const cam={x:0,y:0,z:0,yaw:0,pitch:0};
+  let score=0, best=LS.get("nimbus_gta_best",0), elapsed=0, smashes=0;
+
+  // ---- input ----
+  const keys={};
+  const kd=(e)=>{ if(!isActive())return; keys[e.code]=true; if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space","KeyW","KeyA","KeyS","KeyD"].includes(e.code))e.preventDefault(); };
+  const ku=(e)=>{ keys[e.code]=false; };
+  document.addEventListener("keydown",kd); document.addEventListener("keyup",ku);
+  function isActive(){ return ACTIVE===win && !win.min; }
+
+  function resize(){ cv.width=win.body.clientWidth;cv.height=win.body.clientHeight;hud.width=cv.width;hud.height=cv.height; }
+  resize();
+
+  let last=performance.now(), raf=0;
+  function loop(now){
+    raf=requestAnimationFrame(loop);
+    let dt=(now-last)/1000; last=now; if(dt>0.05)dt=0.05;
+    const W=cv.width,H=cv.height;
+    if(isActive()) update(dt);
+    // sky gradient
+    const g=ctx.createLinearGradient(0,0,0,H);
+    g.addColorStop(0,"#173a6b");g.addColorStop(0.55,"#3b6ea5");g.addColorStop(1,"#9fc0d8");
+    ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+
+    // assemble dynamic faces (player + traffic + pickups) + statics
+    const faces=[ground];
+    for(let i=0;i<statics.length;i++) faces.push(statics[i]);
+    // pickups (emissive bobbing diamonds)
+    for(const p of pickups){ if(p.taken)continue;
+      const by=2.4+Math.sin(p.phase)*0.7;
+      boxFaces(p.x,by,p.z,1.1,1.1,1.1,p.phase,[255,214,64],{emis:true}).forEach(f=>faces.push(f));
+    }
+    // traffic
+    for(const t of traffic){
+      const yaw=t.vert?(t.dir>0?0:Math.PI):(t.dir>0?-Math.PI/2:Math.PI/2);
+      addCar(faces,t.x,t.z,yaw,t.col);
+    }
+    // player car
+    addCar(faces,car.x,car.z,car.h,[40,200,120],true);
+
+    renderScene(ctx,W,H,cam,faces,[159,192,216],{start:90,end:half*1.6,max:0.95});
+    drawHUD(W,H);
+  }
+  function addCar(faces,x,z,yaw,col,player){
+    boxFaces(x,1.5,z,3.4,1.0,1.7,yaw,col,{}).forEach(f=>faces.push(f)); // body
+    boxFaces(x-(player?0:0),2.7,z,2.0,0.8,1.45,yaw,col.map(c=>c*0.8),{}).forEach(f=>faces.push(f)); // cabin
+    // wheels
+    [[2.2,1.3],[2.2,-1.3],[-2.2,1.3],[-2.2,-1.3]].forEach(w=>{
+      const c=Math.cos(yaw),s=Math.sin(yaw);
+      const wx=x+(w[0]*c-w[1]*s), wz=z+(w[0]*s+w[1]*c);
+      boxFaces(wx,0.7,wz,0.7,0.7,0.45,yaw,[25,25,30],{}).forEach(f=>faces.push(f));
+    });
+  }
+
+  function update(dt){
+    elapsed+=dt;
+    const up=keys.ArrowUp||keys.KeyW, dn=keys.ArrowDown||keys.KeyS, lf=keys.ArrowLeft||keys.KeyA, rt=keys.ArrowRight||keys.KeyD;
+    const ACC=26, MAX=38, REV=-14;
+    if(up) car.spd+=ACC*dt; else if(dn) car.spd-=ACC*1.3*dt;
+    else car.spd*= (1-1.2*dt); // engine drag
+    car.spd=clamp(car.spd,REV,MAX);
+    if(Math.abs(car.spd)<0.05)car.spd=0;
+    // steering scales with speed & direction
+    const steer=2.2*dt*clamp(Math.abs(car.spd)/12,0,1)*(car.spd<0?-1:1);
+    if(lf)car.h-=steer; if(rt)car.h+=steer;
+    const fx=-Math.sin(car.h), fz=Math.cos(car.h);
+    let nx=car.x+fx*car.spd*dt, nz=car.z+fz*car.spd*dt;
+    // building collision (axis-aligned)
+    for(const b of buildings){
+      if(nx>b.x-b.hx-2 && nx<b.x+b.hx+2 && nz>b.z-b.hz-2 && nz<b.z+b.hz+2){
+        nx=car.x; nz=car.z; car.spd*=-0.25; break;
+      }
+    }
+    nx=clamp(nx,-half+4,half-4); nz=clamp(nz,-half+4,half-4);
+    car.x=nx; car.z=nz;
+    // traffic motion + collision
+    for(const t of traffic){
+      if(t.vert) t.z+=t.dir*t.spd*dt; else t.x+=t.dir*t.spd*dt;
+      if(t.x>half)t.x=-half; if(t.x<-half)t.x=half; if(t.z>half)t.z=-half; if(t.z<-half)t.z=half;
+      if(Math.hypot(t.x-car.x,t.z-car.z)<4.5){
+        car.spd*=-0.4; smashes++; flash=0.5;
+        // shove traffic away
+        if(t.vert)t.z+=t.dir*-6; else t.x+=t.dir*-6;
+      }
+    }
+    // pickups
+    for(const p of pickups){ if(p.taken)continue; p.phase+=dt*2.5;
+      if(Math.hypot(p.x-car.x,p.z-car.z)<4){ p.taken=true; score+=100; toast("Cargo secured! +100"); setTimeout(()=>{p.taken=false;p.x=roadCoord();p.z=roadCoord();},1400); }
+    }
+    if(score>best){ best=score; LS.set("nimbus_gta_best",best); }
+    // chase camera (smooth)
+    const fxx=-Math.sin(car.h), fzz=Math.cos(car.h);
+    const tx=car.x-fxx*11, tz=car.z-fzz*11, ty=7.5;
+    cam.x=lerp(cam.x,tx,clamp(dt*5,0,1)); cam.y=lerp(cam.y,ty,clamp(dt*5,0,1)); cam.z=lerp(cam.z,tz,clamp(dt*5,0,1));
+    const lookx=car.x-cam.x, looky=2.0-cam.y, lookz=car.z-cam.z;
+    const hd=Math.hypot(lookx,lookz);
+    cam.yaw=Math.atan2(-lookx,lookz); cam.pitch=Math.atan2(-looky,hd);
+    if(flash>0)flash-=dt;
+  }
+  let flash=0;
+  function drawHUD(W,H){
+    hctx.clearRect(0,0,W,H);
+    if(flash>0){ hctx.fillStyle="rgba(255,60,60,"+(flash*0.5)+")"; hctx.fillRect(0,0,W,H); }
+    hctx.fillStyle="rgba(0,0,0,0.45)"; hctx.fillRect(10,10,210,86);
+    hctx.fillStyle="#fff"; hctx.font="bold 15px Segoe UI";
+    hctx.fillText("CARGO SCORE  "+score,22,34);
+    hctx.font="13px Segoe UI"; hctx.fillStyle="#cfe";
+    hctx.fillText("Best "+best+"   Time "+elapsed.toFixed(0)+"s",22,56);
+    hctx.fillText("Speed "+Math.abs(car.spd*3.6).toFixed(0)+" km/h",22,76);
+    // speedo bar
+    hctx.fillStyle="rgba(255,255,255,0.18)"; hctx.fillRect(22,84,180,6);
+    hctx.fillStyle="#5b8cff"; hctx.fillRect(22,84,180*clamp(Math.abs(car.spd)/38,0,1),6);
+    // mini-map
+    const ms=120, mx=W-ms-14, my=14, sc=ms/(half*2);
+    hctx.fillStyle="rgba(0,0,0,0.5)"; hctx.fillRect(mx,my,ms,ms);
+    hctx.strokeStyle="rgba(255,255,255,0.25)"; hctx.strokeRect(mx,my,ms,ms);
+    for(const b of buildings){ hctx.fillStyle="rgba(150,160,200,0.6)"; hctx.fillRect(mx+(b.x+half)*sc-1,my+(b.z+half)*sc-1,3,3); }
+    for(const p of pickups){ if(p.taken)continue; hctx.fillStyle="#ffd640"; hctx.fillRect(mx+(p.x+half)*sc-1,my+(p.z+half)*sc-1,3,3); }
+    hctx.fillStyle="#28e070"; hctx.fillRect(mx+(car.x+half)*sc-2,my+(car.z+half)*sc-2,4,4);
+    // controls hint
+    hctx.fillStyle="rgba(255,255,255,0.7)"; hctx.font="12px Segoe UI";
+    hctx.fillText("W/A/S/D or Arrows to drive  •  grab the yellow cargo  •  dodge traffic",14,H-14);
+    if(!isActive()){ hctx.fillStyle="rgba(0,0,0,0.5)";hctx.fillRect(0,0,W,H);hctx.fillStyle="#fff";hctx.font="bold 20px Segoe UI";hctx.textAlign="center";hctx.fillText("Click to drive",W/2,H/2);hctx.textAlign="left"; }
+  }
+
+  raf=requestAnimationFrame(loop);
+  return {
+    onResize:resize,
+    destroy(){ cancelAnimationFrame(raf); document.removeEventListener("keydown",kd); document.removeEventListener("keyup",ku); }
+  };
+}
+
+/* ===================================================================== *
+ *  SECTION 4 - GAME 2:  "Star Fighter"  (first-person 3D space shooter)
+ *  Fly through an asteroid field, shoot rocks, dodge collisions.
+ *  Same software renderer, but a first-person cockpit for contrast.
+ * ===================================================================== */
+function makeStar(win){
+  const cv=el("canvas",{class:"game"});
+  const hud=el("canvas",{class:"gamehud"});
+  win.body.style.overflow="hidden";
+  win.body.appendChild(cv); win.body.appendChild(hud);
+  const ctx=cv.getContext("2d"), hctx=hud.getContext("2d");
+
+  const ship={x:0,y:0,z:0,vx:0,vy:0};
+  const SPEED=42; // forward units/sec
+  const cam={x:0,y:0,z:0,yaw:0,pitch:0};
+  let score=0, shield=100, best=LS.get("nimbus_star_best",0), over=false;
+
+  const asteroids=[];
+  function newAst(ahead){
+    return {x:(Math.random()*2-1)*38, y:(Math.random()*2-1)*26,
+            z:ship.z+(ahead?(70+Math.random()*120):(40+Math.random()*60)),
+            size:2.2+Math.random()*3.5, spin:Math.random()*6.28, sv:(Math.random()*2-1)*1.5,
+            col:[120+Math.random()*40,110+Math.random()*30,100+Math.random()*30]};
+  }
+  for(let i=0;i<16;i++) asteroids.push(newAst(true));
+  const bullets=[];
+  const parts=[]; // explosion particles
+  const stars=[]; for(let i=0;i<140;i++) stars.push({x:(Math.random()*2-1)*60,y:(Math.random()*2-1)*45,z:ship.z+Math.random()*120});
+
+  const keys={};
+  let firedThisPress=false;
+  const kd=(e)=>{ if(!isActive())return; keys[e.code]=true;
+    if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space","KeyW","KeyA","KeyS","KeyD"].includes(e.code))e.preventDefault();
+    if(e.code==="Space" && !over) fire();
+    if(e.code==="Enter" && over) reset();
+  };
+  const ku=(e)=>{ keys[e.code]=false; };
+  document.addEventListener("keydown",kd); document.addEventListener("keyup",ku);
+  function isActive(){ return ACTIVE===win && !win.min; }
+
+  function fire(){ bullets.push({x:ship.x,y:ship.y,z:ship.z}); }
+  function reset(){ over=false;shield=100;score=0;ship.z=0;ship.x=0;ship.y=0;ship.vx=0;ship.vy=0;asteroids.length=0;for(let i=0;i<16;i++)asteroids.push(newAst(true)); }
+
+  function resize(){ cv.width=win.body.clientWidth;cv.height=win.body.clientHeight;hud.width=cv.width;hud.height=cv.height; }
+  resize();
+
+  let last=performance.now(), raf=0, flash=0;
+  function loop(now){
+    raf=requestAnimationFrame(loop);
+    let dt=(now-last)/1000; last=now; if(dt>0.05)dt=0.05;
+    const W=cv.width,H=cv.height;
+    if(isActive() && !over) update(dt);
+    // space background
+    ctx.fillStyle="#04040c"; ctx.fillRect(0,0,W,H);
+    cam.x=ship.x; cam.y=ship.y; cam.z=ship.z; cam.yaw=0; cam.pitch=0;
+    // warp stars
+    for(const s of stars){ if(s.z<ship.z+2){ s.z=ship.z+110; s.x=(Math.random()*2-1)*60; s.y=(Math.random()*2-1)*45; }
+      const p=projectPoint(s,cam,W,H); if(p){ const r=clamp(2.4-p.z*0.012,0.4,2.4); ctx.fillStyle="rgba(255,255,255,"+clamp(1-p.z/120,0.1,1)+")"; ctx.fillRect(p.x,p.y,r,r); } }
+    // asteroids
+    const faces=[];
+    for(const a of asteroids){ boxFaces(a.x,a.y,a.z,a.size,a.size,a.size,a.spin,a.col,{}).forEach(f=>faces.push(f)); }
+    // bullets as bright cubes
+    for(const b of bullets){ boxFaces(b.x,b.y,b.z,0.35,0.35,1.6,0,[120,255,180],{emis:true}).forEach(f=>faces.push(f)); }
+    // particles
+    for(const p of parts){ boxFaces(p.x,p.y,p.z,p.s,p.s,p.s,0,p.col,{emis:true}).forEach(f=>faces.push(f)); }
+    renderScene(ctx,W,H,cam,faces,[4,4,12],{start:60,end:160,max:1});
+    drawHUD(W,H);
+  }
+  function update(dt){
+    ship.z+=SPEED*dt;
+    const lf=keys.ArrowLeft||keys.KeyA, rt=keys.ArrowRight||keys.KeyD, up=keys.ArrowUp||keys.KeyW, dn=keys.ArrowDown||keys.KeyS;
+    const TH=120;
+    if(lf)ship.vx-=TH*dt; if(rt)ship.vx+=TH*dt; if(up)ship.vy+=TH*dt; if(dn)ship.vy-=TH*dt;
+    ship.vx*=(1-2.5*dt); ship.vy*=(1-2.5*dt);
+    ship.x=clamp(ship.x+ship.vx*dt,-40,40); ship.y=clamp(ship.y+ship.vy*dt,-28,28);
+    // bullets
+    for(let i=bullets.length-1;i>=0;i--){ bullets[i].z+=140*dt; if(bullets[i].z>ship.z+170)bullets.splice(i,1); }
+    // particles
+    for(let i=parts.length-1;i>=0;i--){ const p=parts[i]; p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;p.life-=dt;p.s*=(1-dt*1.5); if(p.life<=0)parts.splice(i,1); }
+    // asteroids update + recycle + collisions
+    for(let i=0;i<asteroids.length;i++){ const a=asteroids[i]; a.spin+=a.sv*dt;
+      const rel=a.z-ship.z;
+      if(rel< -8){ Object.assign(a,newAst(true)); continue; }
+      // bullet hit
+      for(let b=bullets.length-1;b>=0;b--){ const bu=bullets[b];
+        if(Math.abs(bu.z-a.z)<a.size+1.5 && Math.hypot(bu.x-a.x,bu.y-a.y)<a.size+1){
+          score+=10; explode(a.x,a.y,a.z,a.col); bullets.splice(b,1); Object.assign(a,newAst(true)); break;
+        }
+      }
+      // ship collision
+      if(rel>-3 && rel<4 && Math.hypot(a.x-ship.x,a.y-ship.y)<a.size+2){
+        shield-=24; flash=0.6; explode(a.x,a.y,a.z,[255,120,60]); Object.assign(a,newAst(true));
+        if(shield<=0){ shield=0; over=true; if(score>best){best=score;LS.set("nimbus_star_best",best);} }
+      }
+    }
+    if(flash>0)flash-=dt;
+  }
+  function explode(x,y,z,col){ for(let i=0;i<10;i++) parts.push({x,y,z,vx:(Math.random()*2-1)*14,vy:(Math.random()*2-1)*14,vz:(Math.random()*2-1)*14,s:0.6+Math.random(),col,life:0.5+Math.random()*0.4}); }
+  function drawHUD(W,H){
+    hctx.clearRect(0,0,W,H);
+    if(flash>0){ hctx.fillStyle="rgba(255,40,40,"+(flash*0.45)+")"; hctx.fillRect(0,0,W,H); }
+    // crosshair
+    hctx.strokeStyle="rgba(120,255,180,0.8)";hctx.lineWidth=2;
+    hctx.beginPath();hctx.arc(W/2,H/2,14,0,6.28);hctx.moveTo(W/2-22,H/2);hctx.lineTo(W/2-6,H/2);hctx.moveTo(W/2+6,H/2);hctx.lineTo(W/2+22,H/2);hctx.moveTo(W/2,H/2-22);hctx.lineTo(W/2,H/2-6);hctx.moveTo(W/2,H/2+6);hctx.lineTo(W/2,H/2+22);hctx.stroke();
+    hctx.fillStyle="rgba(0,0,0,0.45)";hctx.fillRect(10,10,200,70);
+    hctx.fillStyle="#fff";hctx.font="bold 16px Segoe UI";hctx.fillText("SCORE  "+score,22,36);
+    hctx.font="13px Segoe UI";hctx.fillStyle="#bff";hctx.fillText("Best "+best,22,56);
+    // shield bar
+    hctx.fillStyle="rgba(255,255,255,0.18)";hctx.fillRect(22,64,170,8);
+    hctx.fillStyle=shield>30?"#2ce0a0":"#ff6060";hctx.fillRect(22,64,170*shield/100,8);
+    hctx.fillStyle="rgba(255,255,255,0.7)";hctx.font="12px Segoe UI";
+    hctx.fillText("Steer: Arrows / WASD   •   Fire: Space",14,H-14);
+    if(over){ hctx.fillStyle="rgba(0,0,0,0.6)";hctx.fillRect(0,0,W,H);hctx.fillStyle="#fff";hctx.textAlign="center";
+      hctx.font="bold 30px Segoe UI";hctx.fillText("HULL BREACH",W/2,H/2-14);
+      hctx.font="16px Segoe UI";hctx.fillText("Score "+score+"  —  press Enter to relaunch",W/2,H/2+20);hctx.textAlign="left"; }
+    else if(!isActive()){ hctx.fillStyle="rgba(0,0,0,0.5)";hctx.fillRect(0,0,W,H);hctx.fillStyle="#fff";hctx.font="bold 20px Segoe UI";hctx.textAlign="center";hctx.fillText("Click to fly",W/2,H/2);hctx.textAlign="left"; }
+  }
+  raf=requestAnimationFrame(loop);
+  return { onResize:resize, destroy(){ cancelAnimationFrame(raf); document.removeEventListener("keydown",kd); document.removeEventListener("keyup",ku); } };
+}
+
+/* ===================================================================== *
+ *  SECTION 5 - Utility apps
+ * ===================================================================== */
+let NOTES_TEXT = LS.get("nimbus_notes","Welcome to NimbusOS.\n\nThis whole desktop lives in one .html file.\nTry the two 3D games, change your wallpaper in Settings,\nand open Chronos to rewind your desktop through time.\n");
+function makeNotes(win){
+  const ta=el("textarea",{style:{width:"100%",height:"100%",border:"none",borderRadius:"0",resize:"none",padding:"14px",fontSize:"14px",lineHeight:"1.5",background:"rgba(8,10,18,0.4)"}});
+  ta.value=NOTES_TEXT;
+  ta.addEventListener("input",()=>{ NOTES_TEXT=ta.value; LS.set("nimbus_notes",NOTES_TEXT); });
+  ta.addEventListener("blur",()=>Chronos.mark());
+  win.body.appendChild(ta);
+  return { setText(t){ ta.value=t; NOTES_TEXT=t; }, getText(){ return ta.value; } };
+}
+
+function makeCalc(win){
+  const wrap=el("div",{class:"pad",style:{display:"flex",flexDirection:"column",height:"100%",gap:"12px"}});
+  const disp=el("div",{style:{background:"rgba(0,0,0,0.4)",borderRadius:"10px",padding:"16px",fontSize:"30px",textAlign:"right",minHeight:"60px",overflow:"hidden",border:"1px solid var(--stroke)"},text:"0"});
+  const grid=el("div",{style:{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:"8px",flex:"1"}});
+  let cur="0";
+  const set=(v)=>{cur=v;disp.textContent=v.length>14?v.slice(0,14):v;};
+  const safeEval=(e)=>{ if(!/^[0-9+\-*/.()%\s]+$/.test(e))throw 0; return Function('"use strict";return ('+e.replace(/%/g,"/100")+')')(); };
+  const keys=["C","( )","%","/","7","8","9","*","4","5","6","-","1","2","3","+","±","0",".","="];
+  keys.forEach(k=>{
+    const b=el("button",{class:"btn",text:k,style:{fontSize:"18px",padding:"0",height:"100%"}});
+    if("/*-+=".includes(k)) b.style.background="linear-gradient(135deg,var(--accent),var(--accent-2))",b.style.border="none";
+    if(k==="C")b.style.background="rgba(255,90,90,0.35)";
+    b.addEventListener("click",()=>{
+      try{
+        if(k==="C")set("0");
+        else if(k==="=")set(String(safeEval(cur)));
+        else if(k==="±")set(cur.startsWith("-")?cur.slice(1):"-"+cur);
+        else if(k==="( )")set(cur==="0"?"(":cur+( (cur.match(/\(/g)||[]).length>(cur.match(/\)/g)||[]).length ?")":"(") );
+        else { set(cur==="0"&&"0123456789".includes(k)?k:cur+k); }
+      }catch(e){ set("Error"); }
+    });
+    grid.appendChild(b);
+  });
+  wrap.appendChild(disp);wrap.appendChild(grid);win.body.appendChild(wrap);
+  // keyboard support when focused
+  const onkey=(e)=>{ if(ACTIVE!==win||win.min)return; const k=e.key;
+    if(/[0-9+\-*/.()%]/.test(k)){set(cur==="0"&&/[0-9]/.test(k)?k:cur+k);}
+    else if(k==="Enter"){try{set(String(safeEval(cur)));}catch(_){set("Error");}}
+    else if(k==="Backspace"){set(cur.length>1?cur.slice(0,-1):"0");}
+    else if(k==="Escape"){set("0");} };
+  document.addEventListener("keydown",onkey);
+  return { destroy(){document.removeEventListener("keydown",onkey);} };
+}
+
+function makePaint(win){
+  const bar=el("div",{class:"row",style:{padding:"10px",borderBottom:"1px solid var(--stroke)",background:"rgba(0,0,0,0.2)"}});
+  const colors=["#ffffff","#ff5f57","#febc2e","#28c840","#5b8cff","#9b6bff","#19d3da","#111111"];
+  let color="#5b8cff", size=6, drawing=false, erase=false;
+  const cv=el("canvas",{style:{flex:"1",display:"block",background:"#11141f",cursor:"crosshair",width:"100%"}});
+  const wrap=el("div",{style:{display:"flex",flexDirection:"column",height:"100%"}});
+  colors.forEach(c=>{ const s=el("div",{class:"swatch"+(c===color?" sel":""),style:{width:"26px",height:"26px",background:c}});
+    s.addEventListener("click",()=>{color=c;erase=false;bar.querySelectorAll(".swatch").forEach(x=>x.classList.remove("sel"));s.classList.add("sel");}); bar.appendChild(s); });
+  const sizeIn=el("input",{type:"range",min:"1",max:"40",value:String(size)}); sizeIn.addEventListener("input",()=>size=+sizeIn.value);
+  const eraseBtn=el("button",{class:"btn",text:"Eraser"}); eraseBtn.addEventListener("click",()=>{erase=!erase;eraseBtn.style.background=erase?"rgba(91,140,255,0.4)":"";});
+  const clearBtn=el("button",{class:"btn",text:"Clear"});
+  const saveBtn=el("button",{class:"btn primary",text:"Save PNG"});
+  bar.appendChild(el("label",{text:"Size"}));bar.appendChild(sizeIn);bar.appendChild(eraseBtn);bar.appendChild(clearBtn);bar.appendChild(saveBtn);
+  wrap.appendChild(bar);wrap.appendChild(cv);win.body.appendChild(wrap);
+  const ctx=cv.getContext("2d");
+  function resize(){ const img=ctx.getImageData ? null:null; const w=cv.clientWidth,h=cv.clientHeight; const tmp=document.createElement("canvas");tmp.width=cv.width||w;tmp.height=cv.height||h;tmp.getContext("2d").drawImage(cv,0,0); cv.width=w;cv.height=h; ctx.fillStyle="#11141f";ctx.fillRect(0,0,w,h); ctx.drawImage(tmp,0,0); }
+  setTimeout(()=>{cv.width=cv.clientWidth;cv.height=cv.clientHeight;ctx.fillStyle="#11141f";ctx.fillRect(0,0,cv.width,cv.height);},30);
+  let lx=0,ly=0;
+  const pos=(e)=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top];};
+  cv.addEventListener("mousedown",(e)=>{drawing=true;[lx,ly]=pos(e);});
+  cv.addEventListener("mousemove",(e)=>{ if(!drawing)return; const[x,y]=pos(e);
+    ctx.strokeStyle=erase?"#11141f":color;ctx.lineWidth=size;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(lx,ly);ctx.lineTo(x,y);ctx.stroke();lx=x;ly=y; });
+  window.addEventListener("mouseup",()=>drawing=false);
+  clearBtn.addEventListener("click",()=>{ctx.fillStyle="#11141f";ctx.fillRect(0,0,cv.width,cv.height);});
+  saveBtn.addEventListener("click",()=>{ const a=el("a",{href:cv.toDataURL("image/png"),download:"nimbus-paint.png"});a.click();toast("Saved nimbus-paint.png");});
+  return { onResize:resize };
+}
+
+function makeTerminal(win){
+  const out=el("div",{style:{flex:"1",overflow:"auto",padding:"12px",fontFamily:"Consolas,monospace",fontSize:"13px",lineHeight:"1.5",whiteSpace:"pre-wrap"}});
+  const line=el("div",{style:{display:"flex",padding:"10px 12px",borderTop:"1px solid var(--stroke)",fontFamily:"Consolas,monospace"}});
+  const prompt=el("span",{text:"nimbus:~$ ",style:{color:"#28e070"}});
+  const inp=el("input",{type:"text",style:{flex:"1",border:"none",background:"transparent",fontFamily:"Consolas,monospace",fontSize:"13px",color:"var(--text)",padding:"0"}});
+  const wrap=el("div",{style:{display:"flex",flexDirection:"column",height:"100%"}});
+  line.appendChild(prompt);line.appendChild(inp);wrap.appendChild(out);wrap.appendChild(line);win.body.appendChild(wrap);
+  const print=(t,c)=>{ const d=el("div",{text:t}); if(c)d.style.color=c; out.appendChild(d); out.scrollTop=out.scrollHeight; };
+  print("NimbusOS Terminal — type 'help' for commands.","#9b6bff");
+  const fs={"readme.txt":"NimbusOS is a single-file browser desktop.","games":"[dir] liberty-drive, star-fighter","secret.txt":"The Chronos app can rewind your whole desktop. Try it."};
+  const cmds={
+    help:()=>print("Commands: help, ls, cat <f>, open <app>, apps, echo, date, whoami, neofetch, wallpaper <name>, snapshot, clear, reset"),
+    ls:()=>print(Object.keys(fs).join("   ")),
+    cat:(a)=>print(fs[a]!==undefined?fs[a]:"cat: "+a+": no such file","#ff8"),
+    apps:()=>print(APPS.map(a=>a.id).join("   ")),
+    open:(a)=>{ if(APPS.find(x=>x.id===a)){openApp(a);print("opening "+a+"...");}else print("open: unknown app '"+a+"'","#ff8"); },
+    echo:(...a)=>print(a.join(" ")),
+    date:()=>print(new Date().toString()),
+    whoami:()=>print("guest@nimbus"),
+    wallpaper:(a)=>{ if(WP_PRESETS[a]){applyWallpaper({type:"preset",value:a});print("wallpaper set to "+a);}else print("available: "+Object.keys(WP_PRESETS).join(", "),"#ff8"); },
+    snapshot:()=>{ Chronos.mark(true); print("Chronos snapshot saved.","#28e070"); },
+    clear:()=>out.innerHTML="",
+    reset:()=>resetOS(),
+    neofetch:()=>print(
+"      .--.       guest@nimbus\n"+
+"     |o_o |      ----------------\n"+
+"     |:_/ |      OS: NimbusOS (single-file)\n"+
+"    //   \\ \\     Shell: nimbus-sh\n"+
+"   (|     | )    Apps: "+APPS.length+"\n"+
+"  /'\\_   _/`\\    Renderer: software 3D\n"+
+"  \\___)=(___/    Windows open: "+WINDOWS.length+"\n","#5b8cff")
+  };
+  const hist=[]; let hi=0;
+  inp.addEventListener("keydown",(e)=>{
+    if(e.key==="Enter"){ const v=inp.value.trim(); print("nimbus:~$ "+v,"#28e070"); inp.value="";
+      if(v){ hist.push(v); hi=hist.length; const[c,...a]=v.split(/\s+/); (cmds[c]||(()=>print(c+": command not found","#ff8")))(...a); } }
+    else if(e.key==="ArrowUp"){ if(hi>0){hi--;inp.value=hist[hi]||"";} e.preventDefault(); }
+    else if(e.key==="ArrowDown"){ if(hi<hist.length){hi++;inp.value=hist[hi]||"";} e.preventDefault(); }
+  });
+  setTimeout(()=>inp.focus(),50);
+  win.body.addEventListener("mousedown",()=>setTimeout(()=>inp.focus(),0));
+  return { onFocus(){inp.focus();} };
+}
+
+/* ===================================================================== *
+ *  SECTION 6 - Wallpaper engine
+ * ===================================================================== */
+const WP_PRESETS={
+  aurora:"linear-gradient(135deg,#1f2a64 0%,#3b2a7a 45%,#7a3a8a 100%)",
+  sunset:"linear-gradient(160deg,#ff8a5b 0%,#ff5e7e 45%,#5b3a8a 100%)",
+  mint:"linear-gradient(135deg,#0f3d3e 0%,#1c7a6e 60%,#5fe0b0 100%)",
+  ocean:"linear-gradient(160deg,#08203a 0%,#155a8a 55%,#2bb8d6 100%)",
+  mono:"linear-gradient(135deg,#0c0e16 0%,#181c2b 100%)",
+  grid:"linear-gradient(#0a0d18,#0a0d18), repeating-linear-gradient(0deg,transparent,transparent 39px,rgba(91,140,255,.18) 40px), repeating-linear-gradient(90deg,transparent,transparent 39px,rgba(91,140,255,.18) 40px)"
+};
+let WALLPAPER=LS.get("nimbus_wp",{type:"preset",value:"aurora"});
+function applyWallpaper(w){
+  WALLPAPER=w; LS.set("nimbus_wp",w);
+  const d=$("#desktop"), anim=$("#wp-anim");
+  anim.classList.remove("on"); anim.style.background="";
+  if(w.type==="preset"){
+    if(w.value==="nebula"){ d.style.background="#06081a"; anim.classList.add("on");
+      anim.style.background="radial-gradient(40% 50% at 30% 30%,rgba(123,90,255,.55),transparent 60%),radial-gradient(40% 50% at 70% 60%,rgba(255,90,160,.45),transparent 60%),radial-gradient(50% 60% at 50% 80%,rgba(40,200,220,.4),transparent 60%)";
+      anim.style.filter="blur(20px)"; anim.style.animation="nebmove 18s ease-in-out infinite alternate";
+    } else { d.style.background=WP_PRESETS[w.value]||WP_PRESETS.aurora; d.style.backgroundSize=(w.value==="grid")?"auto":"cover"; }
+  } else if(w.type==="color"){ d.style.background=w.value; }
+  else if(w.type==="image"){ d.style.background="#000 url("+w.value+") center/cover no-repeat"; }
+}
+// nebula keyframes injected once
+(function(){ const s=document.createElement("style"); s.textContent="@keyframes nebmove{0%{transform:scale(1) translate(0,0)}100%{transform:scale(1.15) translate(-3%,2%)}}"; document.head.appendChild(s); })();
+
+function makeSettings(win){
+  const wrap=el("div",{class:"pad"});
+  const tabs=el("div",{class:"tabs"});
+  const tNames=[["wp","Wallpaper"],["app","Appearance"],["about","Special Feature"]];
+  const panes={};
+  tNames.forEach(([k,label],i)=>{ const t=el("div",{class:"tab"+(i===0?" active":""),text:label});
+    t.addEventListener("click",()=>{ tabs.querySelectorAll(".tab").forEach(x=>x.classList.remove("active")); t.classList.add("active");
+      Object.values(panes).forEach(p=>p.classList.remove("active")); panes[k].classList.add("active"); });
+    tabs.appendChild(t); });
+  wrap.appendChild(tabs);
+
+  // --- Wallpaper pane ---
+  const wp=el("div",{class:"tabpane active"});
+  wp.appendChild(el("h3",{class:"sec",text:"Presets"}));
+  const grid=el("div",{style:{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:"10px"}});
+  const presetList=["aurora","sunset","mint","ocean","mono","grid","nebula"];
+  presetList.forEach(name=>{ const sw=el("div",{title:name,style:{height:"58px",borderRadius:"10px",cursor:"pointer",border:"2px solid rgba(255,255,255,.15)",
+      background:name==="nebula"?"radial-gradient(circle at 30% 30%,#7b5aff,#06081a)":(WP_PRESETS[name]||""),backgroundSize:"cover"}});
+    sw.appendChild(el("div",{text:name,style:{fontSize:"10px",textAlign:"center",marginTop:"40px",textShadow:"0 1px 3px #000"}}));
+    sw.addEventListener("click",()=>{applyWallpaper({type:"preset",value:name});Chronos.mark();toast("Wallpaper: "+name);}); grid.appendChild(sw); });
+  wp.appendChild(grid);
+  wp.appendChild(el("h3",{class:"sec",text:"Solid color"}));
+  const cin=el("input",{type:"color",value:"#1b2540",style:{width:"60px",height:"38px",padding:"2px",border:"none",background:"none"}});
+  cin.addEventListener("input",()=>applyWallpaper({type:"color",value:cin.value}));
+  const cBtn=el("button",{class:"btn",text:"Apply color"}); cBtn.addEventListener("click",()=>{applyWallpaper({type:"color",value:cin.value});Chronos.mark();});
+  wp.appendChild(el("div",{class:"row"},[cin,cBtn]));
+  wp.appendChild(el("h3",{class:"sec",text:"Custom image"}));
+  const file=el("input",{type:"file",accept:"image/*"});
+  file.addEventListener("change",()=>{ const f=file.files[0]; if(!f)return; const r=new FileReader();
+    r.onload=()=>{applyWallpaper({type:"image",value:r.result});Chronos.mark();toast("Custom wallpaper set");}; r.readAsDataURL(f); });
+  wp.appendChild(file);
+  panes.wp=wp; wrap.appendChild(wp);
+
+  // --- Appearance pane ---
+  const ap=el("div",{class:"tabpane"});
+  ap.appendChild(el("h3",{class:"sec",text:"Accent color"}));
+  const accents=["#5b8cff","#9b6bff","#19d3da","#28c840","#febc2e","#ff5f7e"];
+  const arow=el("div",{class:"row"});
+  accents.forEach(c=>{ const s=el("div",{class:"swatch",style:{background:c}}); s.addEventListener("click",()=>setAccent(c)); arow.appendChild(s); });
+  ap.appendChild(arow);
+  ap.appendChild(el("p",{style:{marginTop:"14px",color:"var(--muted)",fontSize:"13px"},text:"The accent color recolors the taskbar, buttons, and window highlights live."}));
+  panes.ap=panes.app=ap; wrap.appendChild(ap);
+
+  // --- About / Special feature pane ---
+  const ab=el("div",{class:"tabpane"});
+  ab.innerHTML=
+    "<h3 class='sec'>⏳ Special feature — Chronos Time-Machine</h3>"+
+    "<p style='font-size:13.5px;line-height:1.6;color:var(--text)'>Most web 'desktop' demos forget everything the moment you refresh. "+
+    "NimbusOS treats your <b>entire session as a recordable, rewindable document.</b> The <b>Chronos</b> app continuously snapshots the full OS state "+
+    "— every open window's position &amp; size, your wallpaper, accent color and notes — into a timeline you can scrub through and restore with one click.</p>"+
+    "<p style='font-size:13.5px;line-height:1.6;color:var(--muted);margin-top:10px'><b>Why it's special:</b> it turns the OS itself into a time-travel surface. "+
+    "Close an app by accident, mangle your layout, or change your mind about a wallpaper — just slide back to any earlier moment and your desktop reassembles itself. "+
+    "Your latest state is also auto-restored on reload, so the OS feels genuinely persistent.</p>"+
+    "<p style='font-size:13px;color:var(--muted);margin-top:10px'>Open <b>Chronos</b> from Start to try it.</p>"+
+    "<h3 class='sec' style='margin-top:16px'>About NimbusOS</h3>"+
+    "<p style='font-size:13px;color:var(--muted);line-height:1.6'>A complete browser desktop in a single .html file — window manager, 8 apps, and two from-scratch 3D games "+
+    "(Liberty Drive, a GTA-style open-world driver, and Star Fighter, a first-person space shooter) rendered by a hand-written software 3D engine with <b>zero external libraries.</b></p>";
+  panes.about=ab; wrap.appendChild(ab);
+
+  win.body.appendChild(wrap);
+  return {};
+}
+function setAccent(c){
+  // recolor the primary accent; keep --accent-2 as the default purple so
+  // gradients stay duo-tone instead of flattening to a single hue
+  document.documentElement.style.setProperty("--accent",c);
+  LS.set("nimbus_accent",c);
+}
+
+/* ===================================================================== *
+ *  SECTION 7 - SPECIAL FEATURE:  Chronos desktop time-machine
+ * ===================================================================== */
+const Chronos={
+  snaps:LS.get("nimbus_chronos",[]),
+  auto:LS.get("nimbus_chronos_auto",true),
+  _timer:null, _debounce:null, _restoring:false, _ui:null,
+  snapshot(){
+    return {
+      t:Date.now(),
+      wp:WALLPAPER,
+      accent:LS.get("nimbus_accent","#5b8cff"),
+      notes:NOTES_TEXT,
+      windows:WINDOWS.map(w=>({appId:w.appId,x:w.el.offsetLeft,y:w.el.offsetTop,w:w.el.offsetWidth,h:w.el.offsetHeight,min:w.min,max:w.max}))
+    };
+  },
+  mark(force){
+    if(this._restoring)return;
+    LS.set("nimbus_session",this.snapshot()); // persistent "now" for reload
+    const push=()=>{ const s=this.snapshot();
+      const last=this.snaps[this.snaps.length-1];
+      if(last && !force && JSON.stringify(last.windows)===JSON.stringify(s.windows) && last.wp.value===s.wp.value && last.notes===s.notes) return;
+      this.snaps.push(s); if(this.snaps.length>40)this.snaps.shift();
+      LS.set("nimbus_chronos",this.snaps); if(this._ui)this._ui();
+    };
+    if(force) push();
+    else { clearTimeout(this._debounce); this._debounce=setTimeout(push,500); }
+  },
+  startAuto(){ if(this._timer)clearInterval(this._timer); if(this.auto)this._timer=setInterval(()=>this.mark(true),20000); },
+  restore(s){
+    this._restoring=true;
+    applyWallpaper(s.wp); setAccent(s.accent);
+    NOTES_TEXT=s.notes; LS.set("nimbus_notes",NOTES_TEXT);
+    closeAllWindows();
+    setTimeout(()=>{
+      (s.windows||[]).forEach(w=>{ const win=openApp(w.appId,{x:w.x,y:w.y,w:w.w,h:w.h});
+        if(win){ if(w.max)toggleMax(win); if(w.min)minimizeWin(win); if(win.app&&win.app.setText&&w.appId==="notes")win.app.setText(NOTES_TEXT); } });
+      this._restoring=false; toast("Restored desktop to "+new Date(s.t).toLocaleTimeString());
+    },180);
+  }
+};
+function makeChronos(win){
+  const wrap=el("div",{class:"pad",style:{display:"flex",flexDirection:"column",height:"100%",gap:"12px"}});
+  wrap.appendChild(el("div",{html:"<b style='font-size:15px'>⏳ Chronos Time-Machine</b><div style='font-size:12.5px;color:var(--muted);margin-top:4px'>Scrub through snapshots of your whole desktop and restore any moment. Auto-captured on every change.</div>"}));
+  const ctrls=el("div",{class:"row"});
+  const snapBtn=el("button",{class:"btn primary",text:"📸 Snapshot now"});
+  const autoLbl=el("label",{style:{display:"flex",alignItems:"center",gap:"6px"}});
+  const autoChk=el("input",{type:"checkbox"}); autoChk.checked=Chronos.auto;
+  autoLbl.appendChild(autoChk);autoLbl.appendChild(document.createTextNode("Auto every 20s"));
+  ctrls.appendChild(snapBtn);ctrls.appendChild(autoLbl);
+  wrap.appendChild(ctrls);
+
+  const slideWrap=el("div",{});
+  const slider=el("input",{type:"range",min:"0",max:"0",value:"0",style:{width:"100%"}});
+  const slabel=el("div",{style:{fontSize:"12px",color:"var(--muted)",textAlign:"center",marginTop:"4px"},text:"—"});
+  slideWrap.appendChild(slider);slideWrap.appendChild(slabel);
+  wrap.appendChild(slideWrap);
+
+  const list=el("div",{style:{flex:"1",overflow:"auto",border:"1px solid var(--stroke)",borderRadius:"10px",padding:"6px",background:"rgba(0,0,0,0.2)"}});
+  wrap.appendChild(list);
+  win.body.appendChild(wrap);
+
+  function render(){
+    const n=Chronos.snaps.length;
+    slider.max=String(Math.max(0,n-1)); if(+slider.value>n-1)slider.value=String(Math.max(0,n-1));
+    list.innerHTML="";
+    if(n===0){ list.appendChild(el("div",{style:{padding:"14px",color:"var(--muted)"},text:"No snapshots yet — interact with the desktop or press Snapshot now."})); slabel.textContent="—"; return; }
+    Chronos.snaps.slice().reverse().forEach((s,ri)=>{
+      const idx=n-1-ri;
+      const item=el("div",{class:"row",style:{justifyContent:"space-between",padding:"9px 10px",borderRadius:"8px",marginBottom:"4px",background:"rgba(255,255,255,0.04)"}});
+      const wpName=s.wp.type==="preset"?s.wp.value:s.wp.type;
+      item.appendChild(el("div",{html:"<b style='font-size:13px'>"+new Date(s.t).toLocaleTimeString()+"</b>"+
+        "<div style='font-size:11.5px;color:var(--muted)'>"+s.windows.length+" window"+(s.windows.length===1?"":"s")+" • "+wpName+"</div>"}));
+      const rb=el("button",{class:"btn",text:"Restore"}); rb.addEventListener("click",()=>Chronos.restore(s));
+      item.appendChild(rb); list.appendChild(item);
+    });
+    const cur=Chronos.snaps[+slider.value];
+    if(cur)slabel.textContent=new Date(cur.t).toLocaleTimeString()+"  ("+(+slider.value+1)+"/"+n+")";
+  }
+  slider.addEventListener("input",()=>{ const cur=Chronos.snaps[+slider.value]; if(cur)slabel.textContent="◀ "+new Date(cur.t).toLocaleTimeString()+"  ("+(+slider.value+1)+"/"+Chronos.snaps.length+")  — release to restore"; });
+  slider.addEventListener("change",()=>{ const cur=Chronos.snaps[+slider.value]; if(cur)Chronos.restore(cur); });
+  snapBtn.addEventListener("click",()=>{ Chronos.mark(true); toast("Snapshot saved"); render(); });
+  autoChk.addEventListener("change",()=>{ Chronos.auto=autoChk.checked; LS.set("nimbus_chronos_auto",Chronos.auto); Chronos.startAuto(); });
+  Chronos._ui=render; render();
+  return { destroy(){ if(Chronos._ui===render)Chronos._ui=null; } };
+}
+
+/* ===================================================================== *
+ *  SECTION 8 - App registry + desktop shell + boot
+ * ===================================================================== */
+const APPS=[
+  {id:"gta",     icon:"🚗", name:"Liberty Drive", w:820,h:560, factory:makeGTA},
+  {id:"star",    icon:"🚀", name:"Star Fighter",  w:820,h:560, factory:makeStar},
+  {id:"notes",   icon:"📝", name:"Notes",         w:420,h:420, factory:makeNotes},
+  {id:"calc",    icon:"🧮", name:"Calculator",    w:300,h:440, factory:makeCalc},
+  {id:"paint",   icon:"🎨", name:"Paint",         w:640,h:520, factory:makePaint},
+  {id:"term",    icon:"⌨️", name:"Terminal",      w:640,h:400, factory:makeTerminal},
+  {id:"settings",icon:"⚙️", name:"Settings",      w:560,h:520, factory:makeSettings},
+  {id:"chronos", icon:"⏳", name:"Chronos",       w:520,h:500, factory:makeChronos}
+];
+
+function buildDesktopIcons(){
+  const c=$("#icons"); c.innerHTML="";
+  APPS.forEach(a=>{
+    const ic=el("div",{class:"dicon",title:"Double-click to open"},[
+      el("div",{class:"gi",text:a.icon}), el("span",{class:"gl",text:a.name})
+    ]);
+    ic.addEventListener("click",(e)=>{ e.stopPropagation(); $("#icons").querySelectorAll(".dicon").forEach(x=>x.classList.remove("sel")); ic.classList.add("sel"); });
+    ic.addEventListener("dblclick",()=>openApp(a.id));
+    c.appendChild(ic);
+  });
+}
+function buildStartMenu(){
+  const c=$("#applist"); c.innerHTML="";
+  APPS.forEach(a=>{ const b=el("button",{class:"aitem"},[el("span",{class:"ai",text:a.icon}),el("span",{class:"al",text:a.name})]);
+    b.addEventListener("click",()=>{ openApp(a.id); toggleStart(false); }); c.appendChild(b); });
+}
+let startOpen=false;
+function toggleStart(force){ startOpen=(force!=null)?force:!startOpen; $("#startmenu").classList.toggle("open",startOpen); }
+
+function startClock(){
+  const c=$("#clock");
+  const tick=()=>{ const d=new Date();
+    c.innerHTML="<b>"+d.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})+"</b><br>"+d.toLocaleDateString([], {month:"short",day:"numeric"}); };
+  tick(); setInterval(tick,1000*15); setInterval(tick,1000);
+}
+function resetOS(){
+  ["nimbus_notes","nimbus_wp","nimbus_accent","nimbus_chronos","nimbus_chronos_auto","nimbus_session","nimbus_gta_best","nimbus_star_best"].forEach(k=>LS.del(k));
+  toast("OS reset — reloading...");
+  setTimeout(()=>location.reload(),700);
+}
+
+function boot(){
+  buildDesktopIcons(); buildStartMenu(); startClock();
+  applyWallpaper(WALLPAPER);
+  setAccent(LS.get("nimbus_accent","#5b8cff"));
+  Chronos.startAuto();
+
+  $("#startbtn").addEventListener("click",(e)=>{e.stopPropagation();toggleStart();});
+  document.addEventListener("click",(e)=>{ if(!e.target.closest("#startmenu")&&!e.target.closest("#startbtn"))toggleStart(false); });
+  $("#desktop").addEventListener("mousedown",(e)=>{ if(e.target===$("#desktop")||e.target===$("#icons")||e.target===$("#windows")){ $("#icons").querySelectorAll(".dicon").forEach(x=>x.classList.remove("sel")); } });
+  $("#sm-reset").addEventListener("click",resetOS);
+
+  // restore last session if present, else welcome layout
+  const session=LS.get("nimbus_session",null);
+  if(session && session.windows && session.windows.length){
+    Chronos._restoring=true;
+    (session.windows||[]).forEach(w=>{ const win=openApp(w.appId,{x:w.x,y:w.y,w:w.w,h:w.h});
+      if(win){ if(w.max)toggleMax(win); if(w.min)minimizeWin(win); } });
+    Chronos._restoring=false;
+    toast("Welcome back — session restored");
+  } else {
+    openApp("settings"); // first run: show special-feature docs
+    setTimeout(()=>toast("Tip: open Chronos to rewind your desktop ⏳"),1200);
+  }
+}
+
+window.addEventListener("load",()=>{
+  setTimeout(()=>{ $("#boot").classList.add("hide"); boot(); }, 1500);
+});
+</script>
+</body>
+</html>
